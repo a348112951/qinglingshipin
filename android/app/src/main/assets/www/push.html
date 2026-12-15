@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>推送到电视</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    background: #0a0a0f;
+    color: #e8e8f0;
+    min-height: 100vh;
+    padding: 18px 14px 40px;
+  }
+  .wrap { max-width: 600px; margin: 0 auto; }
+  h1 { font-size: 21px; color: #fff; margin-bottom: 4px; }
+  .sub { color: #9a9aa8; font-size: 12px; margin-bottom: 16px; }
+  .card {
+    background: #14141f;
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .card-title { font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+  .card-title .tag { font-size: 10px; background: #1e90ff; color: #fff; padding: 2px 7px; border-radius: 4px; font-weight: 400; }
+  label { display: block; font-size: 12px; color: #9a9aa8; margin-bottom: 5px; margin-top: 9px; }
+  input[type=text] {
+    width: 100%;
+    padding: 11px 12px;
+    font-size: 14px;
+    background: #0a0a0f;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px;
+    color: #fff;
+    outline: none;
+  }
+  input[type=text]:focus { border-color: #1e90ff; }
+  button {
+    width: 100%;
+    margin-top: 12px;
+    padding: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    background: #1e90ff;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  button:active { background: #0d6fd6; }
+  button:disabled { background: #444; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .status { margin-top: 10px; padding: 8px 10px; border-radius: 6px; font-size: 12px; display: none; }
+  .status.ok { display: block; background: rgba(30,200,100,0.15); color: #6ee7a8; border: 1px solid rgba(30,200,100,0.3); }
+  .status.err { display: block; background: rgba(220,60,60,0.15); color: #ff9a9a; border: 1px solid rgba(220,60,60,0.3); }
+  .info-bar { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #9a9aa8; }
+  .info-bar .line { display: flex; justify-content: space-between; gap: 8px; }
+  .info-bar b { color: #cfcfd8; word-break: break-all; text-align: right; max-width: 65%; }
+  .history-title { font-size: 13px; color: #cfcfd8; margin: 18px 0 8px; }
+  .history { list-style: none; }
+  .history li {
+    padding: 9px 11px;
+    background: #1a1a28;
+    border-radius: 6px;
+    font-size: 11px;
+    color: #9a9aa8;
+    margin-bottom: 6px;
+    word-break: break-all;
+    cursor: pointer;
+  }
+  .history li:active { background: #24243a; }
+  .empty { color: #666; font-size: 12px; text-align: center; padding: 14px 0; }
+  .hint { font-size: 11px; color: #6a6a78; margin-top: 6px; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>推送到电视</h1>
+    <p class="sub">手机与电视同一 WiFi，操作后电视即时响应</p>
+
+    <div class="card">
+      <div class="info-bar">
+        <div class="line"><span>电视地址</span><b id="tvAddr">-</b></div>
+        <div class="line"><span>当前接口</span><b id="tvConfig">未配置</b></div>
+        <div class="line"><span>直播源</span><b id="tvLive">0 个</b></div>
+      </div>
+    </div>
+
+    <!-- 1. 推送视频链接 -->
+    <div class="card">
+      <div class="card-title">推送视频链接 <span class="tag">播放</span></div>
+      <label>视频地址</label>
+      <input type="text" id="push_url" placeholder="https://... 或 m3u8 / mp4 直链" />
+      <button id="btn_push">推送到电视播放</button>
+      <div class="status" id="st_push"></div>
+    </div>
+
+    <!-- 2. 推送接口地址（仓库） -->
+    <div class="card">
+      <div class="card-title">推送接口地址 <span class="tag">仓库</span></div>
+      <label>仓库 / 接口地址</label>
+      <input type="text" id="api_url" placeholder="例如：http://肥猫.net" />
+      <button id="btn_api">推送到电视保存</button>
+      <div class="status" id="st_api"></div>
+      <div class="hint">推送后电视会保存该接口地址，可在电视「配置」页查看。仅保存，不解析内容。</div>
+    </div>
+
+    <!-- 3. 推送直播源 -->
+    <div class="card">
+      <div class="card-title">推送直播源 <span class="tag">直播</span></div>
+      <div class="row">
+        <div>
+          <label>名称</label>
+          <input type="text" id="live_name" placeholder="如：央视" />
+        </div>
+        <div>
+          <label>直播地址</label>
+          <input type="text" id="live_address" placeholder="http://.../live.m3u8" />
+        </div>
+      </div>
+      <button id="btn_live">推送到电视保存</button>
+      <div class="status" id="st_live"></div>
+    </div>
+
+    <div class="history-title">最近推送（点击再次推送）</div>
+    <ul class="history" id="history"><li class="empty">暂无记录</li></ul>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  function showStatus(el, msg, ok) {
+    el.textContent = msg;
+    el.className = "status " + (ok ? "ok" : "err");
+    if (ok) setTimeout(() => { el.className = "status"; }, 2200);
+  }
+
+  // 统一走 /action（参考影视仓协议），表单 urlencoded
+  async function doAction(btn, statusEl, params) {
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = "推送中...";
+    try {
+      const r = await fetch("/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams(params).toString()
+      });
+      const data = await r.json().catch(() => ({}));
+      if (data.ok) {
+        showStatus(statusEl, "已推送到电视", true);
+        return true;
+      } else {
+        showStatus(statusEl, "失败：" + (data.msg || "未知错误"), false);
+      }
+    } catch (e) {
+      showStatus(statusEl, "失败：无法连接电视（请确保同一 WiFi）", false);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+    return false;
+  }
+
+  $("btn_push").addEventListener("click", async () => {
+    const url = $("push_url").value.trim();
+    if (!url) return showStatus($("st_push"), "请输入视频地址", false);
+    if (await doAction($("btn_push"), $("st_push"), { do: "push", url })) {
+      loadHistory();
+    }
+  });
+  $("push_url").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn_push").click(); });
+
+  $("btn_api").addEventListener("click", async () => {
+    const url = $("api_url").value.trim();
+    if (!url) return showStatus($("st_api"), "请输入接口地址", false);
+    if (await doAction($("btn_api"), $("st_api"), { do: "api", url })) {
+      loadInfo();
+    }
+  });
+  $("api_url").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn_api").click(); });
+
+  $("btn_live").addEventListener("click", async () => {
+    const name = $("live_name").value.trim();
+    const addr = $("live_address").value.trim();
+    if (!addr) return showStatus($("st_live"), "请输入直播地址", false);
+    if (await doAction($("btn_live"), $("st_live"), { do: "livePush", live_name: name, live_address: addr })) {
+      $("live_name").value = "";
+      $("live_address").value = "";
+      loadInfo();
+    }
+  });
+
+  async function loadInfo() {
+    try {
+      const r = await fetch("/api/info");
+      const d = await r.json();
+      $("tvAddr").textContent = d.ip ? (d.ip + ":" + d.port) : "-";
+      $("tvConfig").textContent = d.config || "未配置";
+      const live = Array.isArray(d.live) ? d.live.length : 0;
+      $("tvLive").textContent = live + " 个";
+    } catch (e) {}
+  }
+
+  async function loadHistory() {
+    try {
+      const r = await fetch("/api/log");
+      const list = await r.json();
+      const ul = $("history");
+      if (!list || !list.length) { ul.innerHTML = '<li class="empty">暂无记录</li>'; return; }
+      ul.innerHTML = list.map((u) => `<li data-url="${u.replace(/"/g,"&quot;")}">${u}</li>`).join("");
+      ul.querySelectorAll("li[data-url]").forEach((li) => {
+        li.addEventListener("click", () => {
+          $("push_url").value = li.dataset.url;
+          $("btn_push").click();
+        });
+      });
+    } catch (e) {}
+  }
+
+  loadInfo();
+  loadHistory();
+</script>
+</body>
+</html>
